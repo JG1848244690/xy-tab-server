@@ -314,7 +314,7 @@ export default function FileLibraryPage({ library }: { library: Library }) {
               ref={fileInput}
               type="file"
               multiple
-              accept={accepted}
+              accept={isPrivate ? accepted : undefined}
               className="hidden"
               aria-label="选择要上传的文件"
               onChange={(event) => void upload(Array.from(event.currentTarget.files ?? []))}

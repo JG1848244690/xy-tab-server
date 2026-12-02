@@ -82,7 +82,7 @@ router.post('/file-library/:library{static|private-uploads}/upload', requireMuta
     const size = Number(c.req.header('Content-Length'))
     if (size > uploadLimit) return c.json({ message: '单个文件最多 48 MB。' }, 413)
     const { root, segments } = uploadDestination(c.req.param('library'), c.req.query('path') ?? '')
-    await uploadFile(root, segments, c.req.query('name') ?? '', c.req.raw)
+    await uploadFile(root, segments, c.req.query('name') ?? '', c.req.raw, c.req.param('library') === 'static')
     return c.body(null, 201)
 })
 

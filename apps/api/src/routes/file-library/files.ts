@@ -139,6 +139,14 @@ const uploadSignatures: Record<string, (bytes: Buffer) => boolean> = {
     'video/webm': (b) => b.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
 }
 
+// Public downloads served as attachments by static-assets-uploads.conf.
+const publicDownloads = new Set((
+    'apk aab ipa app appimage exe msi msix msixbundle cab dmg pkg deb rpm jar war ' +
+    '7z rar tar gz tgz bz2 tbz tbz2 xz txz zst tzst iso img bin ' +
+    'doc docx xls xlsx ppt pptx odt ods odp txt md csv tsv json yaml yml epub ' +
+    'mp3 m4a wav flac ogg opus aac mkv avi m4v'
+).split(' ').map((extension) => '.' + extension))
+
 export async function createFolder(root: string, segments: string[], name: string) {
     const target = join(await within(root, segments), fileSegment(name))
     await mkdir(target).catch((error: NodeJS.ErrnoException) => {
@@ -147,9 +155,15 @@ export async function createFolder(root: string, segments: string[], name: strin
     })
 }
 
-export async function uploadFile(root: string, segments: string[], name: string, request: Request) {
+export async function uploadFile(root: string, segments: string[], name: string, request: Request, allowPublicDownloads = false) {
     const verify = uploadSignatures[mimeOf(fileSegment(name))]
-    if (!verify || !request.body) throw new AppError('请选择支持的图片、视频、PDF 或 ZIP 文件。', 415, 'UNSUPPORTED_MEDIA_TYPE')
+    const isPublicDownload = allowPublicDownloads && publicDownloads.has(extname(name).toLowerCase())
+    if ((!verify && !isPublicDownload) || !request.body) {
+        const message = allowPublicDownloads
+            ? '此格式不支持上传。可将文件打包为 ZIP 后重试。'
+            : '请选择支持的图片、视频、PDF 或 ZIP 文件。'
+        throw new AppError(message, 415, 'UNSUPPORTED_MEDIA_TYPE')
+    }
     const folder = await within(root, segments)
     const temporary = join(folder, '.upload-' + randomUUID())
     const prefix = Buffer.alloc(16)
@@ -165,7 +179,7 @@ export async function uploadFile(root: string, segments: string[], name: string,
     try {
         await pipeline(Readable.fromWeb(request.body as Parameters<typeof Readable.fromWeb>[0]),
             limit, createWriteStream(temporary, { flags: 'wx', mode: 0o644 }))
-        if (!verify(prefix.subarray(0, Math.min(total, prefix.length)))) {
+        if (verify && !verify(prefix.subarray(0, Math.min(total, prefix.length)))) {
             throw new AppError('文件内容和扩展名不匹配。', 415, 'UNSUPPORTED_MEDIA_TYPE')
         }
         // A same-filesystem hard link publishes the complete file atomically without overwriting.
