@@ -261,14 +261,6 @@ nginx 走宝塔的 extension 钩子,不动 `html_kskbl.com.cn.conf` 本体:把�
 
 > ⚠️ `/api-hls/` 的 `proxy_pass` 末尾必须带 `/`(剥掉前缀),后端路由本身不带任何前缀。
 
-### 用 Skill 生成 draw.io 临时画板
-
-使用仓库中的 [kskbl-repo-diagram](.agents/skills/kskbl-repo-diagram/SKILL.md) Skill，让 Agent 读本地代码、生成 Mermaid 并用 Node.js 脚本生成画板链接。把整个 Skill 目录放进客户端的 Skills 目录，即可在其他项目使用。
-
-打开 `/drawer/preview/#v2.…` 链接时，页面会自动把图加载到 draw.io 编辑器中，可直接编辑并下载 `.drawio` 文件。无需登录，也无需配置 MCP。任何拿到完整链接的人都可以打开原图。刷新会恢复原图。
-
-本地验证只需启动 Vite，生成链接时加上 `--base-url http://127.0.0.1:19274` 或实际的前端地址。浏览器需要能访问 `embed.diagrams.net`。
-
 ### MCP 浏览器授权
 
 生产部署时，在 `/opt/hls-api/.env` 设置 `MCP_OAUTH_ISSUER=https://hls.kskbl.com.cn`，安装 `deploy/nginx/hls.kskbl.com.cn.conf` 中的 OAuth 发现路由，再按现有流程发布和重载 Nginx。资源地址默认是 `https://hls.kskbl.com.cn/api-hls/mcp`。发布后检查 `/.well-known/oauth-protected-resource/api-hls/mcp` 和 `/.well-known/oauth-authorization-server` 都返回 JSON，并确认连接应用能打开授权页。
