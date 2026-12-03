@@ -8,7 +8,7 @@ export default function TodosPage() {
   const initialDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? parseISO(date) : undefined
 
   return (
-    <div className="h-full w-full p-4">
+    <div className="h-full w-full">
       <Calendar key={key} initialDate={initialDate && isValid(initialDate) ? initialDate : undefined} />
     </div>
   )

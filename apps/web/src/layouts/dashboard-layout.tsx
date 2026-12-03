@@ -10,6 +10,7 @@ import { RouteLoadingIndicator } from '@/components/route-loading-indicator'
 import { EmailVerificationBanner } from '@/components/email-verification-banner'
 import { useState, useEffect } from 'react'
 import BreadCrumb from '@/components/breadcrumb'
+import './dashboard-layout.css'
 export default function DashboardLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isOpening, setIsOpening] = useState(false)
@@ -32,7 +33,7 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="flex min-h-screen w-full">
+    <div className="dashboard-shell flex min-h-screen w-full">
       <RouteLoadingIndicator />
       {/* 移动端侧栏 */}
       {mobileMenuOpen && (
@@ -75,7 +76,7 @@ export default function DashboardLayout() {
       )}
 
       <div className="flex flex-col min-h-screen lg:h-screen flex-1 min-w-0">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-1.5 border-b border-border bg-background px-3 sm:gap-4 sm:px-6 lg:h-15 lg:gap-3 lg:px-4 xl:gap-5 xl:px-6">
+        <header className="dashboard-header sticky top-0 z-10 flex h-14 items-center gap-1.5 border-b border-border bg-background px-3 sm:gap-4 sm:px-6 lg:h-15 lg:gap-3 lg:px-4 xl:gap-5 xl:px-6">
           <Link to="/home" title="序言" className="hidden shrink-0 items-center gap-2.5 rounded-sm hover:text-primary lg:flex">
             <img src="/icon-96.png" alt="" className="size-7 rounded-sm object-cover" />
             <span className="font-serif text-[15px]">序言</span>
@@ -101,7 +102,7 @@ export default function DashboardLayout() {
             </div>
           )}
         </header>
-        <main className="flex flex-1 flex-col p-4 min-h-0 overflow-y-auto overflow-x-hidden min-w-0">
+        <main className="dashboard-main flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto py-4">
           <EmailVerificationBanner />
           <Outlet />
         </main>

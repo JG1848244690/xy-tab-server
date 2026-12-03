@@ -1,0 +1,15 @@
+.dashboard-shell {
+  --dashboard-content-width: 88rem;
+  --dashboard-gutter: clamp(1rem, 2.5vw, 2.5rem);
+  --dashboard-inset: max(var(--dashboard-gutter), calc((100% - var(--dashboard-content-width)) / 2));
+}
+
+.dashboard-main {
+  padding-inline: var(--dashboard-inset);
+}
+
+@media (min-width: 96rem) {
+  .dashboard-header {
+    padding-inline: var(--dashboard-inset);
+  }
+}
