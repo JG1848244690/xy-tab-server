@@ -1,12 +1,12 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Activity, BookOpenText, CalendarCheck2, ChartNoAxesColumnIncreasing, FileText, FolderOpen, House, Images, LockKeyhole, Settings, ShieldCheck, Workflow, type LucideIcon } from 'lucide-react'
+import { Home, Settings, AlarmClockCheck, ListChecks, ChartSpline, Palette, ShieldCheck, Images, FileText, Activity, FolderOpen, LockKeyhole } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth-store'
 
 interface NavItem {
   title: string
   href: string
-  icon: LucideIcon
+  icon: typeof Home
   /** 仅 admin 可见(显隐在前,权限边界在后端 requireAdmin/adminOnly) */
   adminOnly?: boolean
   fileLibraryOwnerOnly?: boolean
@@ -14,24 +14,24 @@ interface NavItem {
 }
 
 interface DashboardNavProps {
-  variant?: 'header' | 'menu'
+  /** 展开时显示文字;收起时只留图标 + 悬停提示 */
+  expanded?: boolean
 }
-
 export const navItems: NavItem[] = [
   {
     title: '首页',
     href: '/home',
-    icon: House,
+    icon: Home,
   },
   {
     title: '打卡',
     href: '/todos',
-    icon: CalendarCheck2,
+    icon: AlarmClockCheck,
   },
   {
     title: '题库',
     href: '/test-center',
-    icon: BookOpenText,
+    icon: ListChecks,
     children: {
       'practice/[id]': {
         breadcrumb: (id: string) => `题目详情`,
@@ -41,7 +41,7 @@ export const navItems: NavItem[] = [
   {
     title: '画板',
     href: '/drawer',
-    icon: Workflow,
+    icon: Palette,
   },
   {
     // 审核:只有 admin 能看到(AI 前置审核 + 人工裁决 + 打回记录)。
@@ -76,7 +76,7 @@ export const navItems: NavItem[] = [
   {
     title: '统计',
     href: '/statistics',
-    icon: ChartNoAxesColumnIncreasing,
+    icon: ChartSpline,
   },
   {
     title: '设置',
@@ -85,17 +85,14 @@ export const navItems: NavItem[] = [
   },
 ]
 
-export function DashboardNav({ variant = 'menu' }: DashboardNavProps) {
+export function DashboardNav({ expanded = false }: DashboardNavProps) {
   const { pathname } = useLocation()
   const role = useAuthStore((s) => s.user?.role)
   const ownsFileLibraries = useAuthStore((s) => s.user?.fileLibraries)
   const visibleItems = navItems.filter((item) => (!item.adminOnly || role === 'admin') && (!item.fileLibraryOwnerOnly || ownsFileLibraries))
-  const horizontal = variant === 'header'
 
   return (
-    <nav aria-label="模块导航" className={horizontal
-      ? 'hidden min-w-0 flex-1 self-stretch overflow-x-auto [scrollbar-width:none] lg:flex'
-      : 'grid items-start gap-0.5 px-2 text-sm'}>
+    <nav aria-label="模块导航" className="grid items-start gap-0.5 px-2 text-sm">
       {visibleItems.map((item) => {
         const Icon = item.icon
         const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`)
@@ -104,24 +101,26 @@ export function DashboardNav({ variant = 'menu' }: DashboardNavProps) {
           <Link
             key={item.href}
             to={item.href}
+            aria-label={item.title}
             aria-current={isActive ? 'page' : undefined}
+            title={expanded ? undefined : item.title}
             className={cn(
-              'relative flex items-center whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-ring',
-              horizontal
-                ? 'shrink-0 gap-1.5 px-1.5 text-sm focus-visible:-outline-offset-2 xl:px-2 2xl:px-3'
-                : 'gap-3 rounded-md px-2.5 py-2 focus-visible:outline-offset-2',
+              'group relative flex items-center rounded-md py-2 transition-colors',
+              expanded ? 'gap-3 px-2.5' : 'justify-center px-0',
               isActive
-                ? cn('font-medium text-primary', !horizontal && 'bg-primary/10')
-                : horizontal ? 'text-muted-foreground hover:bg-accent/50 hover:text-primary' : 'text-muted-foreground hover:text-foreground',
+                ? 'bg-primary/10 text-primary font-medium'
+                : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-foreground',
             )}
           >
-            {isActive && (
-              <span aria-hidden="true" className={cn('absolute rounded-full bg-primary', horizontal
-                ? 'inset-x-1.5 bottom-0 h-0.5 xl:inset-x-2'
-                : 'inset-y-2 left-0 w-0.5')} />
-            )}
-            <Icon aria-hidden="true" className={cn('size-4 shrink-0', horizontal && 'hidden min-[1366px]:block')} />
-            <span>{item.title}</span>
+            {/* 选中标记:左侧朱砂竖线 */}
+            <span
+              className={cn(
+                'absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-primary transition-opacity',
+                isActive ? 'opacity-100' : 'opacity-0',
+              )}
+            />
+            <Icon aria-hidden="true" className={cn('h-4 w-4 flex-none', isActive && 'text-primary')} />
+            {expanded ? <span className="truncate">{item.title}</span> : null}
           </Link>
         )
       })}
