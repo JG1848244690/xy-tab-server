@@ -55,6 +55,76 @@ describe.skipIf(!hasDb)('todos integration (real PG)', () => {
 
     const NO_ID = '00000000-0000-4000-8000-0000000000ff'
 
+    it('同一节日可保存为个人倒数日，重复保存保留同一条记录', async () => {
+        const holidayKey = '2026-12-25:christmas'
+        const saveHoliday = (user: typeof U1, fields = {}) => req(app, user, '/todos', {
+            method: 'POST',
+            body: JSON.stringify({
+                content: '圣诞节', startDate: '2026-12-25', endDate: '2026-12-25', allDay: true,
+                holidayKey, ...fields,
+            }),
+        })
+        const created = await saveHoliday(U1, { countdown: 'pinned' })
+        expect(created.status).toBe(200)
+        const original = await created.json()
+        expect(original).toMatchObject({ holidayKey, countdown: 'pinned' })
+
+        const saved = await saveHoliday(U1, { content: '圣诞聚会', countdown: 'pinned' })
+        expect(await saved.json()).toMatchObject({ id: original.id, content: '圣诞聚会', countdown: 'pinned' })
+        const other = await saveHoliday(U2)
+        expect(other.status).toBe(200)
+        expect((await other.json()).id).not.toBe(original.id)
+
+        const mismatched = await saveHoliday(U1, { startDate: '2026-12-24' })
+        expect(mismatched.status).toBe(422)
+        const december = await req(app, U1, '/todos/by-month?year=2026&month=12')
+        expect(await december.json()).toEqual([expect.objectContaining({ holidayKey, content: '圣诞聚会' })])
+    })
+
+    it('倒数日按用户隔离，创建和并发置顶后每人最多保留一条置顶', async () => {
+        const createCountdown = async (user: typeof U1, content: string, countdown?: string) => {
+            const response = await req(app, user, '/todos', {
+                method: 'POST',
+                body: JSON.stringify({ content, countdown, startDate: '2027-02-06', endDate: '2027-02-06' }),
+            })
+            expect(response.status).toBe(200)
+            return response.json()
+        }
+        const setPin = (id: string) => req(app, U1, `/todos/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ countdown: 'pinned' }),
+        })
+        const list = async (user: typeof U1) => {
+            const response = await req(app, user, '/todos/countdowns')
+            expect(response.status).toBe(200)
+            return response.json() as Promise<Array<{ id: string; countdown: string }>>
+        }
+
+        const ordinary = await createCountdown(U1, '普通待办')
+        expect(ordinary.countdown).toBe('normal')
+        const first = await createCountdown(U1, '第一个倒数日', 'pinned')
+        const second = await createCountdown(U1, '第二个倒数日', 'pinned')
+        const other = await createCountdown(U2, '另一账号的倒数日', 'pinned')
+        expect(await list(U1)).toEqual(expect.arrayContaining([
+            expect.objectContaining({ id: first.id, countdown: 'countdown' }),
+            expect.objectContaining({ id: second.id, countdown: 'pinned' }),
+        ]))
+        expect((await setPin(other.id)).status).toBe(404)
+        expect((await list(U1)).find((item) => item.countdown === 'pinned')?.id).toBe(second.id)
+
+        const responses = await Promise.all([setPin(first.id), setPin(second.id)])
+        expect(responses.map((response) => response.status)).toEqual([200, 200])
+        const own = await list(U1)
+        expect(own).toHaveLength(2)
+        const pinned = own.filter((item) => item.countdown === 'pinned')
+        expect(pinned).toHaveLength(1)
+        expect(await list(U2)).toEqual([expect.objectContaining({ id: other.id, countdown: 'pinned' })])
+
+        const deleted = await req(app, U1, `/todos/${pinned[0]!.id}`, { method: 'DELETE' })
+        expect(deleted.status).toBe(200)
+        expect(await list(U1)).toEqual([expect.objectContaining({ countdown: 'countdown' })])
+    })
+
     it('年度热力图按开始日合计自己的计划，跨天与完成状态不影响计数', async () => {
         const plans = [
             { userId: U1.id, startDate: '2026-01-01', endDate: '2026-01-03', completed: true },

@@ -1,22 +1,19 @@
 import { Link, Outlet } from 'react-router-dom'
-import { Menu, X, Pin, PinOff } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { DashboardNav } from '@/components/dashboard-nav'
 import { UserNav } from '@/components/user-nav'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { ThemeColorToggle } from '@/components/theme-color-toggle'
 import { TodosDropdown } from '@/components/todos-dropdown'
+import { PinnedCountdown } from '@/components/pinned-countdown'
 import { RouteLoadingIndicator } from '@/components/route-loading-indicator'
 import { EmailVerificationBanner } from '@/components/email-verification-banner'
 import { useState, useEffect } from 'react'
 import BreadCrumb from '@/components/breadcrumb'
 export default function DashboardLayout() {
-  const [pinned, setPinned] = useState(() => localStorage.getItem('nav-pinned') === '1')
-  const [hover, setHover] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isOpening, setIsOpening] = useState(false)
   const [mounted, setMounted] = useState(false)
-
-  const expanded = pinned || hover
 
   useEffect(() => {
     setMounted(true)
@@ -37,61 +34,6 @@ export default function DashboardLayout() {
   return (
     <div className="flex min-h-screen w-full">
       <RouteLoadingIndicator />
-      {/* 桌面侧栏:图标轨道,鼠标悬停「浮」出完整菜单,不挤压主内容 */}
-      <div
-        className="relative hidden h-screen shrink-0 transition-[width] duration-200 ease-out lg:block"
-        style={{ width: pinned ? 216 : 64 }}
-      >
-        <aside
-          onMouseEnter={() => setHover(true)}
-          onMouseLeave={() => setHover(false)}
-          className={`absolute inset-y-0 left-0 z-30 flex h-screen flex-col border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-200 ease-out ${
-            expanded ? 'w-[216px]' : 'w-16'
-          } ${hover && !pinned ? 'shadow-[8px_0_28px_rgb(20_19_16/0.10)]' : ''}`}
-        >
-          {/* 顶部:logo + 固定/收起 */}
-          <div className="flex h-15 items-center justify-between border-b border-sidebar-border px-3">
-            <Link
-              to="/home"
-              title="序言"
-              className="flex items-center gap-2.5 text-foreground transition-colors hover:text-primary"
-            >
-              <img
-                src="/icon-96.png"
-                alt="序言"
-                className="h-7 w-7 flex-none rounded-[4px] object-cover"
-              />
-              <span
-                className={`overflow-hidden whitespace-nowrap font-serif text-[15px] transition-opacity duration-150 ${
-                  expanded ? 'opacity-100' : 'opacity-0'
-                }`}
-              >
-                序言
-              </span>
-            </Link>
-            <button
-              onClick={() => {
-                const next = !pinned
-                setPinned(next)
-                localStorage.setItem('nav-pinned', next ? '1' : '0')
-              }}
-              className={`flex-none rounded p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground ${
-                expanded ? 'opacity-100' : 'pointer-events-none opacity-0'
-              }`}
-              aria-label={pinned ? '取消固定' : '固定展开'}
-              title={pinned ? '取消固定' : '固定展开'}
-            >
-              {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
-            </button>
-          </div>
-
-          {/* 菜单 */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden py-2">
-            <DashboardNav expanded={expanded} />
-          </div>
-        </aside>
-      </div>
-
       {/* 移动端侧栏 */}
       {mobileMenuOpen && (
         <>
@@ -126,14 +68,18 @@ export default function DashboardLayout() {
               </button>
             </div>
             <div className="max-h-[70vh] overflow-y-auto py-2">
-              <DashboardNav expanded />
+              <DashboardNav />
             </div>
           </div>
         </>
       )}
 
       <div className="flex flex-col min-h-screen lg:h-screen flex-1 min-w-0">
-        <header className="sticky top-0 z-10 flex h-14 lg:h-15 items-center gap-4 border-b border-border bg-background/85 backdrop-blur-md px-6">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-1.5 border-b border-border bg-background px-3 sm:gap-4 sm:px-6 lg:h-15 lg:gap-3 lg:px-4 xl:gap-5 xl:px-6">
+          <Link to="/home" title="序言" className="hidden shrink-0 items-center gap-2.5 rounded-sm hover:text-primary lg:flex">
+            <img src="/icon-96.png" alt="" className="size-7 rounded-sm object-cover" />
+            <span className="font-serif text-[15px]">序言</span>
+          </Link>
           <button
             onClick={handleOpen}
             className="lg:hidden p-1.5 hover:bg-primary/10 rounded transition-colors"
@@ -141,16 +87,18 @@ export default function DashboardLayout() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="w-full flex-1">
-            <BreadCrumb></BreadCrumb>
+          <div className="min-w-0 flex-1 overflow-hidden lg:hidden">
+            <BreadCrumb />
           </div>
+          <DashboardNav variant="header" />
           {mounted && (
-            <>
+            <div className="contents lg:flex lg:shrink-0 lg:items-center lg:gap-2 lg:border-l lg:border-border lg:pl-3">
+              <PinnedCountdown />
               <TodosDropdown />
               <ThemeColorToggle />
               <ThemeToggle />
               <UserNav />
-            </>
+            </div>
           )}
         </header>
         <main className="flex flex-1 flex-col p-4 min-h-0 overflow-y-auto overflow-x-hidden min-w-0">

@@ -41,6 +41,7 @@
     "date-fns": "^4.1.0",
     "dayjs": "^1.11.19",
     "lucide-react": "^0.561.0",
+    "lunar-typescript": "^1.8.7",
     "monaco-editor": "^0.55.1",
     "next-themes": "^0.4.6",
     "radix-ui": "^1.4.3",

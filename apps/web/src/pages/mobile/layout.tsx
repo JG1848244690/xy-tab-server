@@ -1,6 +1,7 @@
 import { BookOpen, User as UserIcon } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+import { PinnedCountdown } from '@/components/pinned-countdown'
 
 /**
  * 移动端外壳:顶部极简栏 + 底部 tab。
@@ -21,6 +22,7 @@ export default function MobileLayout() {
           <img src="/icon-96.png" alt="序言" className="h-6 w-6 rounded-[4px] object-cover" />
           <span className="font-serif text-[15px] leading-none tracking-tight">序言</span>
         </div>
+        <PinnedCountdown />
       </header>
 
       <main className="min-h-0 flex-1 pb-[calc(56px+env(safe-area-inset-bottom))]">

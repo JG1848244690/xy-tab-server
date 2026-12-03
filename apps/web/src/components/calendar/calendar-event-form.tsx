@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
+import type { TodoCountdown } from '@/services/todos-api'
 import dayjs from 'dayjs'
 import { useId, useState, type FormEvent } from 'react'
 
@@ -25,6 +26,8 @@ export type CalendarEventFormFieldType = {
   endTime: string
   color: string
   completed: boolean
+  countdown: TodoCountdown
+  holidayKey?: string
 }
 
 type Props = {
@@ -44,6 +47,7 @@ export default function CalendarEventForm({ type, onCancel, initValues, onSave, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; field?: keyof CalendarEventFormFieldType }>()
   const isNew = type === 'add'
+  const isHoliday = Boolean(initValues.holidayKey)
 
   function change<K extends keyof CalendarEventFormFieldType>(field: K, value: CalendarEventFormFieldType[K]) {
     setError(undefined)
@@ -109,7 +113,7 @@ export default function CalendarEventForm({ type, onCancel, initValues, onSave, 
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel() }}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[31rem]" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{isNew ? '添加待办' : '编辑待办'}</DialogTitle>
+          <DialogTitle>{isHoliday ? '编辑节日' : isNew ? '添加待办' : '编辑待办'}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <fieldset disabled={busy} className="min-w-0 space-y-4">
@@ -119,6 +123,12 @@ export default function CalendarEventForm({ type, onCancel, initValues, onSave, 
               <Input id={id + '-title'} name="title" required value={draft.title} {...fieldError('title')}
                 onChange={(event) => change('title', event.target.value)} placeholder="输入待办标题" />
             </div>
+
+            {isHoliday && (
+              <p className="text-xs text-muted-foreground">
+                节日日期 <time dateTime={draft.startDate}>{draft.startDate}</time> · 修改仅对你的日历生效
+              </p>
+            )}
 
             {!isNew && (
               <div className="flex items-center justify-between rounded-lg border p-3">
@@ -135,7 +145,28 @@ export default function CalendarEventForm({ type, onCancel, initValues, onSave, 
               </div>
             )}
 
-            <fieldset className="space-y-3 rounded-lg border p-3">
+            <div className="space-y-3 rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <Label htmlFor={id + '-countdown'} className="cursor-pointer">设为倒数日</Label>
+                  <p id={id + '-countdown-hint'} className="mt-0.5 text-xs text-muted-foreground">按开始日期倒数，并显示在首页。</p>
+                </div>
+                <Switch id={id + '-countdown'} aria-describedby={id + '-countdown-hint'}
+                  checked={draft.countdown !== 'normal'} onCheckedChange={(checked) => change('countdown', checked ? 'countdown' : 'normal')} />
+              </div>
+              {draft.countdown !== 'normal' && (
+                <div className="flex items-center justify-between gap-3 border-t pt-3">
+                  <div>
+                    <Label htmlFor={id + '-countdown-pin'} className="cursor-pointer">显示在顶部栏</Label>
+                    <p id={id + '-countdown-pin-hint'} className="mt-0.5 text-xs text-muted-foreground">顶部栏只显示一条，新选择会替换当前置顶。</p>
+                  </div>
+                  <Switch id={id + '-countdown-pin'} aria-describedby={id + '-countdown-pin-hint'}
+                    checked={draft.countdown === 'pinned'} onCheckedChange={(checked) => change('countdown', checked ? 'pinned' : 'countdown')} />
+                </div>
+              )}
+            </div>
+
+            <fieldset hidden={isHoliday} disabled={isHoliday} className="space-y-3 rounded-lg border p-3">
               <legend className="px-1 text-sm font-medium">安排时间</legend>
               <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
                 {[{ allDay: true, label: '全天' }, { allDay: false, label: '指定时间' }].map(({ allDay, label }) => (
@@ -207,14 +238,14 @@ export default function CalendarEventForm({ type, onCancel, initValues, onSave, 
           {error && <p id={id + '-error'} className="text-sm text-destructive" role="alert">{error.text}</p>}
           <DialogFooter className="flex-row justify-between sm:justify-between">
             {!isNew && (
-              <Button variant="ghost" size="icon" type="button" aria-label="删除待办" disabled={busy}
-                onClick={() => void run(() => onDelete(initValues.id), '删除失败，请重试。')}>
-                <Icon icon="fluent:delete-16-filled" size={20} className="text-destructive" />
+              <Button variant="ghost" size={isHoliday ? 'default' : 'icon'} type="button" aria-label={isHoliday ? '恢复默认节日' : '删除待办'} disabled={busy}
+                onClick={() => void run(() => onDelete(initValues.id), isHoliday ? '恢复失败，请重试。' : '删除失败，请重试。')}>
+                {isHoliday ? '恢复默认' : <Icon icon="fluent:delete-16-filled" size={20} className="text-destructive" />}
               </Button>
             )}
             <div className="ml-auto flex gap-2">
               <Button variant="ghost" type="button" onClick={onCancel} disabled={busy}>取消</Button>
-              <Button type="submit" disabled={busy}>{busy ? '处理中…' : '保存待办'}</Button>
+              <Button type="submit" disabled={busy}>{busy ? '处理中…' : isHoliday ? '保存节日' : '保存待办'}</Button>
             </div>
           </DialogFooter>
         </form>

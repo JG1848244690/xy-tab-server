@@ -6,6 +6,7 @@
  */
 import {
     boolean,
+    check,
     date,
     index,
     integer,
@@ -21,6 +22,7 @@ import {
     varchar,
 } from 'drizzle-orm/pg-core';
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 // ============================================================
@@ -365,6 +367,8 @@ export const insertQuestionAttemptsSchema = createInsertSchema(questionAttempts)
 // todos —— 日历打卡,支持跨天事件(start_date ~ end_date)
 // ============================================================
 
+export const todoCountdownEnum = pgEnum('todo_countdown', ['normal', 'countdown', 'pinned']);
+
 export const todos = pgTable(
     'todos',
     {
@@ -386,6 +390,8 @@ export const todos = pgTable(
         description: text('description'),
         allDay: boolean('all_day').default(false).notNull(),
         completed: boolean('completed').default(false).notNull(),
+        countdown: todoCountdownEnum('countdown').default('normal').notNull(),
+        holidayKey: varchar('holiday_key', { length: 64 }),
         createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull(),
         updatedAt: timestamp('updated_at', { mode: 'date' })
             .defaultNow()
@@ -395,6 +401,11 @@ export const todos = pgTable(
     (t) => [
         // 按月查 / 按天查都按 start_date 范围扫
         index('todos_user_start_date_idx').on(t.userId, t.startDate),
+        uniqueIndex('todos_one_pinned_countdown_idx').on(t.userId).where(sql`${t.countdown} = 'pinned'`),
+        uniqueIndex('todos_user_holiday_idx').on(t.userId, t.holidayKey),
+        check('todos_holiday_date_check', sql`${t.holidayKey} is null or (
+            ${t.allDay} and ${t.startDate} = ${t.endDate} and ${t.startDate} = split_part(${t.holidayKey}, ':', 1)::date
+        )`),
     ],
 );
 
@@ -470,6 +481,7 @@ export const insertTodosSchema = createInsertSchema(todos)
         endTime: z.string().default('23:59'),
         allDay: z.boolean().default(false),
         completed: z.boolean().default(false),
+        holidayKey: z.string().max(64).regex(/^\d{4}-\d{2}-\d{2}:[a-z0-9-]+$/).optional(),
         description: z.string().optional(),
     });
 

@@ -14,6 +14,23 @@ const IdParamsSchema = z.object({ id: z.string().uuid() })
 
 /** 前端 todos-api.ts 的 Todo 类型,字段名完全一致 */
 const todoSchema = selectTodosSchema
+const createTodoSchema = insertTodosSchema.refine(
+    ({ holidayKey, allDay, startDate, endDate }) => !holidayKey ||
+        (allDay && startDate === endDate && holidayKey.startsWith(`${startDate}:`)),
+    { path: ['holidayKey'], message: '节日须保留其原始日期，并设为全天' },
+)
+
+export const getCountdowns = createRoute({
+    method: 'get',
+    path: '/todos/countdowns',
+    tags,
+    responses: {
+        [HttpStatusCodes.OK]: jsonContent(
+            z.array(todoSchema.pick({ id: true, content: true, startDate: true, countdown: true })),
+            '当前用户的倒数日',
+        ),
+    },
+})
 
 export const getMonthStatus = createRoute({
     method: 'get',
@@ -85,7 +102,7 @@ export const create = createRoute({
     method: 'post',
     path: '/todos',
     tags,
-    request: { body: jsonContentRequired(insertTodosSchema, '要创建的 todo') },
+    request: { body: jsonContentRequired(createTodoSchema, '要创建的 todo') },
     responses: {
         [HttpStatusCodes.OK]: jsonContent(todoSchema, '创建成功'),
         [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
@@ -101,7 +118,7 @@ export const update = createRoute({
     tags,
     request: {
         params: IdParamsSchema,
-        body: jsonContentRequired(insertTodosSchema.partial(), '要更新的字段'),
+        body: jsonContentRequired(insertTodosSchema.omit({ holidayKey: true }).partial(), '要更新的字段'),
     },
     responses: {
         [HttpStatusCodes.OK]: jsonContent(todoSchema, '更新成功'),
@@ -139,6 +156,7 @@ export const toggle = createRoute({
 // ============================================================
 
 export type GetMonthStatusRoute = typeof getMonthStatus
+export type GetCountdownsRoute = typeof getCountdowns
 export type GetByDateRoute = typeof getByDate
 export type GetByMonthRoute = typeof getByMonth
 export type GetActivityRoute = typeof getActivity

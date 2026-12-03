@@ -14,11 +14,17 @@ import { generateEventId } from './event-utils'
 import { todosApi, type Todo, type TodoUpdate } from '@/services/todos-api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDragGuide } from './calendar-drag-guide'
+import { calendarHolidays } from './calendar-holidays'
 import { useAuthStore } from '@/store/auth-store'
 
 const DEFAULT_COLOR = '#00a76f'
 const DATE_FORMAT = 'YYYY-MM-DD'
 const EMPTY_TODOS: Todo[] = []
+const HOLIDAY_SOURCE = {
+  color: DEFAULT_COLOR,
+  editable: false,
+  className: 'calendar-holiday',
+}
 
 async function getCalendarTodos(firstMonth: string, lastMonth: string) {
   const months = []
@@ -41,6 +47,7 @@ function newTodo(startDate: string): CalendarEventFormFieldType {
     endTime: '10:00',
     color: DEFAULT_COLOR,
     completed: false,
+    countdown: 'normal',
   }
 }
 
@@ -56,9 +63,14 @@ function todoToEvent(todo: Todo): EventInput {
     end: todo.allDay ? dayjs(endDate).add(1, 'day').format(DATE_FORMAT) : endDate + 'T' + todo.endTime,
     allDay: todo.allDay,
     color: todo.color || DEFAULT_COLOR,
+    classNames: todo.holidayKey ? ['calendar-holiday'] : [],
+    editable: todo.holidayKey ? false : undefined,
+    interactive: todo.holidayKey ? true : undefined,
     extendedProps: {
       completed: todo.completed,
       description: todo.description || todo.content,
+      isCountdown: Boolean(todo.countdown && todo.countdown !== 'normal'),
+      isCalendarHoliday: Boolean(todo.holidayKey),
     },
   }
 }
@@ -77,13 +89,13 @@ function eventToTodo(event: CalendarEventFormFieldType) {
   }
 }
 
-export default function Calendar() {
+export default function Calendar({ initialDate }: { initialDate?: Date }) {
   const queryClient = useQueryClient()
   const userId = useAuthStore((state) => state.user?.id ?? '')
   const fullCalendarRef = useRef<FullCalendar>(null)
   const movingEvents = useRef(new Set<string>())
   const [view, setView] = useState<ViewType>('dayGridMonth')
-  const [date, setDate] = useState(new Date())
+  const [date, setDate] = useState(() => initialDate ?? new Date())
   const [visibleMonths, setVisibleMonths] = useState<[string, string] | null>(null)
   const [moveFeedback, setMoveFeedback] = useState<'saved' | 'error' | null>(null)
   const [open, setOpen] = useState(false)
@@ -96,7 +108,10 @@ export default function Calendar() {
     enabled: Boolean(userId && visibleMonths),
     queryFn: () => getCalendarTodos(...visibleMonths!),
   })
-  const events = useMemo(() => allTodos.map(todoToEvent), [allTodos])
+  const eventSources = useMemo(() => {
+    const overriddenKeys = new Set(allTodos.flatMap((todo) => todo.holidayKey ? [todo.holidayKey] : []))
+    return [allTodos.map(todoToEvent), { ...HOLIDAY_SOURCE, events: calendarHolidays(overriddenKeys) }]
+  }, [allTodos])
 
   const handleDatesSet = ({ start, end }: DatesSetArg) => {
     const first = dayjs(start).format('YYYY-MM')
@@ -233,6 +248,14 @@ export default function Calendar() {
   }
 
   const handleEventClick = (arg: EventClickArg) => {
+    const holidayKey = arg.event.extendedProps.holidayKey
+    if (typeof holidayKey === 'string') {
+      arg.jsEvent.stopPropagation()
+      setEventInitValue({ ...newTodo(arg.event.startStr), title: arg.event.title, holidayKey })
+      setEventFormType('add')
+      setOpen(true)
+      return
+    }
     const todo = allTodos.find((item) => item.id === arg.event.id)
     if (!todo || movingEvents.current.has(arg.event.id)) return
     arg.jsEvent.stopPropagation()
@@ -248,6 +271,8 @@ export default function Calendar() {
       startTime: todo.allDay ? '09:00' : todo.startTime.slice(0, 5),
       endTime: todo.allDay ? '10:00' : todo.endTime.slice(0, 5),
       completed: todo.completed,
+      countdown: todo.countdown ?? 'normal',
+      holidayKey: todo.holidayKey ?? undefined,
     })
     setEventFormType('edit')
     setOpen(true)
@@ -261,8 +286,11 @@ export default function Calendar() {
   const handleSave = (values: CalendarEventFormFieldType) => {
     const data = eventToTodo(values)
     return eventFormType === 'edit'
-      ? updateMutation.mutateAsync({ id: values.id, data })
-      : createMutation.mutateAsync(data)
+      ? updateMutation.mutateAsync({
+          id: values.id,
+          data: { ...data, countdown: values.countdown === eventInitValue?.countdown ? undefined : values.countdown },
+        })
+      : createMutation.mutateAsync({ ...data, countdown: values.countdown, holidayKey: values.holidayKey })
   }
 
   return (
@@ -283,6 +311,7 @@ export default function Calendar() {
           --fc-neutral-bg-color: hsl(var(--background));
           --fc-list-event-hover-bg-color: hsl(var(--accent));
           --fc-highlight-color: hsl(var(--accent));
+          --calendar-weekend-bg: rgb(255 255 255 / 5%);
         }
         .fc a {
           color: hsl(var(--foreground));
@@ -301,6 +330,9 @@ export default function Calendar() {
         }
         .fc .fc-daygrid-day {
           border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        }
+        .fc .fc-dayGridMonth-view :is(.fc-day-sat, .fc-day-sun):not(.fc-day-today).fc-daygrid-day {
+          background-color: var(--calendar-weekend-bg);
         }
         .fc .fc-daygrid-day-frame {
           min-height: 100px;
@@ -375,6 +407,9 @@ export default function Calendar() {
           margin-right: 4px;
           color: #fff;
         }
+        .fc .calendar-holiday .fc-event-time:empty {
+          display: none;
+        }
         .fc .fc-event-title-container {
           flex: 1;
           min-width: 0;
@@ -387,6 +422,11 @@ export default function Calendar() {
           display: block;
           color: #fff;
           font-weight: 500;
+        }
+        @media (max-width: 767px) {
+          .fc .calendar-holiday .fc-event-main-frame {
+            padding-inline: 2px;
+          }
         }
         /* 更多事件链接 */
         .fc .fc-daygrid-more-link {
@@ -448,6 +488,7 @@ export default function Calendar() {
         /* 亮色主题 */
         .light .fc {
           --fc-border-color: rgba(0, 0, 0, 0.1);
+          --calendar-weekend-bg: rgb(0 0 0 / 4%);
         }
         .light .fc .fc-scrollgrid,
         .light .fc .fc-scrollgrid td,
@@ -489,7 +530,8 @@ export default function Calendar() {
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
               initialDate={date}
               initialView={view}
-              events={events}
+              eventSources={eventSources}
+              eventOrder="-isCalendarHoliday,start,-duration,allDay,title"
               eventContent={CalendarEvent}
               editable
               forceEventDuration

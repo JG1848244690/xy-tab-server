@@ -100,7 +100,7 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
-      { path: '/home', element: page(<MobileAware mobileTo="/m/questions"><HomePage /></MobileAware>) },
+      { path: '/home', element: page(<HomePage />) },
       { path: '/todos', element: page(<TodosPage />) },
       { path: '/test-center', element: page(<MobileAware mobileTo="/m/questions"><TestCenterPage /></MobileAware>) },
       { path: '/test-center/practice/:id', element: page(<MobileAware mobileTo="/m/questions"><PracticePage /></MobileAware>) },

@@ -4,6 +4,7 @@ import type {
     GetByDateRoute,
     GetByMonthRoute,
     GetActivityRoute,
+    GetCountdownsRoute,
     CreateRoute,
     UpdateRoute,
     RemoveRoute,
@@ -14,7 +15,11 @@ import db from '../../db/index.js'
 import { selectTodosSchema, todos } from '../../db/schema.js'
 import { HttpStatusCodes } from '../../lib/openapi.js'
 import { errorBody } from '../../lib/errors.js'
-import { createTodo, updateTodo } from './todos.service.js'
+import { createTodo, listCountdowns, updateTodo } from './todos.service.js'
+
+export const getCountdowns: AppRouteHandler<GetCountdownsRoute> = async (c) => {
+    return c.json(await listCountdowns(c.get('userId')!), HttpStatusCodes.OK)
+}
 
 /** 构造 YYYY-MM-DD,避免依赖 Date 的本地时区行为 */
 const ymd = (y: number, m: number, d: number) =>

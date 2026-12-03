@@ -1,5 +1,7 @@
 import { request } from '@/lib/request'
 
+export type TodoCountdown = 'normal' | 'countdown' | 'pinned'
+
 export interface Todo {
   id: string
   startDate: string
@@ -11,6 +13,8 @@ export interface Todo {
   description?: string
   allDay: boolean
   completed: boolean
+  countdown: TodoCountdown
+  holidayKey?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -21,10 +25,14 @@ export interface MonthStatus {
 }
 
 export type TodoUpdate = Partial<Pick<Todo,
-  'startDate' | 'endDate' | 'startTime' | 'endTime' | 'content' | 'color' | 'description' | 'allDay' | 'completed'
+  'startDate' | 'endDate' | 'startTime' | 'endTime' | 'content' | 'color' | 'description' | 'allDay' | 'completed' | 'countdown'
 >>
 
+export type Countdown = Pick<Todo, 'id' | 'content' | 'startDate' | 'countdown'>
+
 export const todosApi = {
+  getCountdowns: async (): Promise<Countdown[]> => (await request.get('/todos/countdowns')).data,
+
   getActivity: async (year: number): Promise<Array<{ date: string; count: number }>> =>
     (await request.get('/todos/activity', { params: { year } })).data,
 
@@ -62,6 +70,8 @@ export const todosApi = {
     color?: string
     description?: string
     allDay?: boolean
+    countdown?: TodoCountdown
+    holidayKey?: string
   }): Promise<Todo> => {
     const res = await request.post('/todos', data)
     return res.data

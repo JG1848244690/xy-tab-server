@@ -1,12 +1,12 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Home, Settings, AlarmClockCheck, ListChecks, ChartSpline, Palette, ShieldCheck, Images, FileText, Activity, FolderOpen, LockKeyhole } from 'lucide-react'
+import { Activity, BookOpenText, CalendarCheck2, ChartNoAxesColumnIncreasing, FileText, FolderOpen, House, Images, LockKeyhole, Settings, ShieldCheck, Workflow, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth-store'
 
 interface NavItem {
   title: string
   href: string
-  icon: typeof Home
+  icon: LucideIcon
   /** 仅 admin 可见(显隐在前,权限边界在后端 requireAdmin/adminOnly) */
   adminOnly?: boolean
   fileLibraryOwnerOnly?: boolean
@@ -14,24 +14,24 @@ interface NavItem {
 }
 
 interface DashboardNavProps {
-  /** 展开时显示文字;收起时只留图标 + 悬停提示 */
-  expanded?: boolean
+  variant?: 'header' | 'menu'
 }
+
 export const navItems: NavItem[] = [
   {
     title: '首页',
     href: '/home',
-    icon: Home,
+    icon: House,
   },
   {
     title: '打卡',
     href: '/todos',
-    icon: AlarmClockCheck,
+    icon: CalendarCheck2,
   },
   {
     title: '题库',
     href: '/test-center',
-    icon: ListChecks,
+    icon: BookOpenText,
     children: {
       'practice/[id]': {
         breadcrumb: (id: string) => `题目详情`,
@@ -41,7 +41,7 @@ export const navItems: NavItem[] = [
   {
     title: '画板',
     href: '/drawer',
-    icon: Palette,
+    icon: Workflow,
   },
   {
     // 审核:只有 admin 能看到(AI 前置审核 + 人工裁决 + 打回记录)。
@@ -64,8 +64,8 @@ export const navItems: NavItem[] = [
     icon: Images,
     adminOnly: true,
   },
-  { title: '资源管理', href: '/resources', icon: FolderOpen, fileLibraryOwnerOnly: true },
-  { title: '私人图库', href: '/private-gallery', icon: LockKeyhole, fileLibraryOwnerOnly: true },
+  { title: '文件', href: '/resources', icon: FolderOpen, fileLibraryOwnerOnly: true },
+  { title: '私库', href: '/private-gallery', icon: LockKeyhole, fileLibraryOwnerOnly: true },
   {
     // 文章:原创 markdown + 外部荐文;合集是它下面的第二个 tab,不单独占菜单
     title: '文章',
@@ -76,7 +76,7 @@ export const navItems: NavItem[] = [
   {
     title: '统计',
     href: '/statistics',
-    icon: ChartSpline,
+    icon: ChartNoAxesColumnIncreasing,
   },
   {
     title: '设置',
@@ -85,40 +85,43 @@ export const navItems: NavItem[] = [
   },
 ]
 
-export function DashboardNav({ expanded = false }: DashboardNavProps) {
+export function DashboardNav({ variant = 'menu' }: DashboardNavProps) {
   const { pathname } = useLocation()
   const role = useAuthStore((s) => s.user?.role)
   const ownsFileLibraries = useAuthStore((s) => s.user?.fileLibraries)
   const visibleItems = navItems.filter((item) => (!item.adminOnly || role === 'admin') && (!item.fileLibraryOwnerOnly || ownsFileLibraries))
+  const horizontal = variant === 'header'
 
   return (
-    <nav className="grid items-start gap-0.5 px-2 text-sm">
-      {visibleItems.map((item, index) => {
+    <nav aria-label="模块导航" className={horizontal
+      ? 'hidden min-w-0 flex-1 self-stretch overflow-x-auto [scrollbar-width:none] lg:flex'
+      : 'grid items-start gap-0.5 px-2 text-sm'}>
+      {visibleItems.map((item) => {
         const Icon = item.icon
         const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`)
 
         return (
           <Link
-            key={index}
+            key={item.href}
             to={item.href}
-            title={expanded ? undefined : item.title}
+            aria-current={isActive ? 'page' : undefined}
             className={cn(
-              'group relative flex items-center rounded-md py-2 transition-colors',
-              expanded ? 'gap-3 px-2.5' : 'justify-center px-0',
+              'relative flex items-center whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-ring',
+              horizontal
+                ? 'shrink-0 gap-1.5 px-1.5 text-sm focus-visible:-outline-offset-2 xl:px-2 2xl:px-3'
+                : 'gap-3 rounded-md px-2.5 py-2 focus-visible:outline-offset-2',
               isActive
-                ? 'bg-primary/10 text-primary font-medium'
-                : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-foreground',
+                ? cn('font-medium text-primary', !horizontal && 'bg-primary/10')
+                : horizontal ? 'text-muted-foreground hover:bg-accent/50 hover:text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            {/* 选中标记:左侧朱砂竖线 */}
-            <span
-              className={cn(
-                'absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-primary transition-opacity',
-                isActive ? 'opacity-100' : 'opacity-0',
-              )}
-            />
-            <Icon className={cn('h-4 w-4 flex-none', isActive && 'text-primary')} />
-            {expanded ? <span className="truncate">{item.title}</span> : null}
+            {isActive && (
+              <span aria-hidden="true" className={cn('absolute rounded-full bg-primary', horizontal
+                ? 'inset-x-1.5 bottom-0 h-0.5 xl:inset-x-2'
+                : 'inset-y-2 left-0 w-0.5')} />
+            )}
+            <Icon aria-hidden="true" className={cn('size-4 shrink-0', horizontal && 'hidden min-[1366px]:block')} />
+            <span>{item.title}</span>
           </Link>
         )
       })}

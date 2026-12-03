@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { TodoActivity } from './todo-activity'
 import { LearningOverview } from './learning-overview'
+import { CountdownsPanel } from './countdowns-panel'
 
 const DIFFICULTY: Record<string, { label: string; className: string }> = {
   easy: { label: '简单', className: 'text-emerald-700 dark:text-emerald-400' },
@@ -90,6 +91,7 @@ export default function HomePage() {
         ))}
       </dl>
 
+      <CountdownsPanel />
       <LearningOverview />
       <TodoActivity />
 
