@@ -64,7 +64,9 @@ function todoToEvent(todo: Todo): EventInput {
     allDay: todo.allDay,
     color: todo.color || DEFAULT_COLOR,
     classNames: todo.holidayKey ? ['calendar-holiday'] : [],
-    editable: todo.holidayKey ? false : undefined,
+    // 注意：FullCalendar 对事件级 editable 走 Boolean 精炼，键存在但值为 undefined 会变成 false，
+    // 覆盖日历级 editable，导致事件整体不可拖。这里明确给 true。
+    editable: todo.holidayKey ? false : true,
     interactive: todo.holidayKey ? true : undefined,
     extendedProps: {
       completed: todo.completed,
